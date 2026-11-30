@@ -205,13 +205,16 @@ function Invoke-WatcherTick {
         if ($secsUntil -gt 0 -and $secsUntil -le $WarnWithinSec) {
             $unix    = [int64]([datetimeoffset]$eventUtc).ToUnixTimeSeconds()
             $hasNews = @($members | Where-Object { $_.impact -eq 'High' -or $_.impact -eq 'Medium' }).Count -gt 0
-            $prefix  = if ($hasNews) { '@here ' } else { '' }
+            # Opens/closes (US Market Open/Close, Futures Early Close) also ping; MOC Imbalance does not.
+            $hasOpenClose = @($members | Where-Object { $_.impact -eq 'MarketSession' -and $_.title -match '\b(Open|Close)$' }).Count -gt 0
+            $doPing  = $hasNews -or $hasOpenClose
+            $prefix  = if ($doPing) { '@here ' } else { '' }
 
             if ($members.Count -eq 1) {
                 $m   = $members[0]
                 $dot = Get-ImpactDot $m.impact $m.title
                 $content = if ($m.impact -eq 'MarketSession') {
-                    "$dot **$($m.title)** <t:$unix`:R>"
+                    "$prefix$dot **$($m.title)** <t:$unix`:R>"
                 } else {
                     "$prefix$dot **$($m.title)** releases <t:$unix`:R>"
                 }
@@ -222,7 +225,7 @@ function Invoke-WatcherTick {
                 $content = "$prefix**News releasing <t:$unix`:R>**`n" + ($lines -join "`n")
             }
 
-            $mentions = if ($hasNews) { @{ parse = @('everyone') } } else { @{ parse = @() } }
+            $mentions = if ($doPing) { @{ parse = @('everyone') } } else { @{ parse = @() } }
             $payload  = @{
                 content          = $content
                 allowed_mentions = $mentions

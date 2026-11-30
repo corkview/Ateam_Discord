@@ -124,10 +124,10 @@ $openUtc  = [System.TimeZoneInfo]::ConvertTimeToUtc(
     [datetime]::SpecifyKind($openEt, [DateTimeKind]::Unspecified), $EtZone)
 $unix     = [int64]([datetimeoffset]$openUtc).ToUnixTimeSeconds()
 
-$warningContent = ":bell: **US Futures Open** <t:$unix`:R>"
+$warningContent = "@here :bell: **US Futures Open** <t:$unix`:R>"
 $warningPayload = @{
     content          = $warningContent
-    allowed_mentions = @{ parse = @() }
+    allowed_mentions = @{ parse = @('everyone') }   # allows the @here ping
 } | ConvertTo-Json -Depth 5 -Compress
 
 $postUrl = "$WebhookUrl" + "?wait=true"
