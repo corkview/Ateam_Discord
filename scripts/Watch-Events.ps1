@@ -205,9 +205,9 @@ function Invoke-WatcherTick {
         if ($secsUntil -gt 0 -and $secsUntil -le $WarnWithinSec) {
             $unix    = [int64]([datetimeoffset]$eventUtc).ToUnixTimeSeconds()
             $hasNews = @($members | Where-Object { $_.impact -eq 'High' -or $_.impact -eq 'Medium' }).Count -gt 0
-            # Opens/closes (US Market Open/Close, Futures Early Close) also ping; MOC Imbalance does not.
-            $hasOpenClose = @($members | Where-Object { $_.impact -eq 'MarketSession' -and $_.title -match '\b(Open|Close)$' }).Count -gt 0
-            $doPing  = $hasNews -or $hasOpenClose
+            # Market session events (Open, MOC Imbalance, Close, Futures Early Close) also ping.
+            $hasSession = @($members | Where-Object { $_.impact -eq 'MarketSession' }).Count -gt 0
+            $doPing  = $hasNews -or $hasSession
             $prefix  = if ($doPing) { '@here ' } else { '' }
 
             if ($members.Count -eq 1) {
