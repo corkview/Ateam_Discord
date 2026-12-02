@@ -226,7 +226,12 @@ if ($todays.Count -eq 0) {
 $payload = @{
     embeds           = @($embed)
     allowed_mentions = @{ parse = @() }   # never ping @everyone/@here by accident
-} | ConvertTo-Json -Depth 8
+}
+# Tuesdays: "Tally Tuesday" header above the embed (Discord large-heading markdown).
+if ($NowEt.DayOfWeek -eq [System.DayOfWeek]::Tuesday) {
+    $payload.content = '# :bar_chart: Tally Tuesday'
+}
+$payload = $payload | ConvertTo-Json -Depth 8
 
 Invoke-RestMethod -Uri $WebhookUrl `
                   -Method Post `
