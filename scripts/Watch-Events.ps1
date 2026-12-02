@@ -47,7 +47,12 @@ $EtZone = [System.TimeZoneInfo]::FindSystemTimeZoneById(
     $(if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'Eastern Standard Time' } else { 'America/New_York' })
 )
 
-function New-EmptyState { @{ date = $null; events = @(); warnings = @(); actuals = @(); holiday_notified_date = $null } }
+# Tally Tuesday reminder: posted once each Tuesday at 10:50 AM ET (catch-up until 11:00 if a tick is missed).
+$TallyFormUrl   = 'https://forms.gle/V8CjeoZMvZp2FKix7'
+$TallyPostEt    = [timespan]'10:50:00'
+$TallyCutoffEt  = [timespan]'11:00:00'
+
+function New-EmptyState { @{ date = $null; events = @(); warnings = @(); actuals = @(); holiday_notified_date = $null; tally_posted_date = $null } }
 function Get-EventKey($title, $eventUtcIso) { "$title|$eventUtcIso" }
 function Get-ImpactDot($impact, $title) {
     switch ($impact) {
@@ -95,6 +100,7 @@ function Invoke-WatcherTick {
                     }
                 })
                 holiday_notified_date = [string]$loaded.holiday_notified_date
+                tally_posted_date     = [string]$loaded.tally_posted_date
             }
         }
         catch {
@@ -330,6 +336,23 @@ function Invoke-WatcherTick {
                 Write-Warning "Failed to post actuals to Discord: $_"
             }
         }
+    }
+
+    # --- Tally Tuesday reminder (Tuesdays 10:50 AM ET, once per day, pings @here) ---
+    $tod = $nowEt.TimeOfDay
+    if ($nowEt.DayOfWeek -eq [System.DayOfWeek]::Tuesday -and
+        $tod -ge $TallyPostEt -and $tod -lt $TallyCutoffEt -and
+        $state.tally_posted_date -ne $todayEt) {
+        try {
+            $payload = @{
+                content          = "# :bar_chart: Tally Tuesday`n@here Link for when you're ready:`n$TallyFormUrl"
+                allowed_mentions = @{ parse = @('everyone') }   # allows the @here ping
+            } | ConvertTo-Json -Depth 5 -Compress
+            Invoke-RestMethod -Uri $WebhookUrl -Method Post -ContentType 'application/json; charset=utf-8' -Body $payload | Out-Null
+            $state.tally_posted_date = $todayEt
+            Write-Host "[$($nowEt.ToString('HH:mm:ss'))] Posted Tally Tuesday reminder."
+        }
+        catch { Write-Warning "Failed to post Tally Tuesday reminder: $_" }
     }
 
     # --- Persist state ---
