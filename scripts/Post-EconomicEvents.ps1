@@ -62,6 +62,16 @@ if (-not $forcePost -and $lastPosted -eq $todayEtKey) {
     return
 }
 
+# --- Time window: automatic runs only post 8:00–9:30 AM ET ---
+# GH cron fallbacks can fire hours late (seen 5:43 AM, 10:45 PM), and the DST
+# dual-crons fire at both 7:05 and 8:05 ET. Only a trigger inside the window posts.
+$windowStart = $TodayEt.AddHours(8)
+$windowEnd   = $TodayEt.AddHours(9).AddMinutes(30)
+if (-not $forcePost -and ($NowEt -lt $windowStart -or $NowEt -ge $windowEnd)) {
+    Write-Host ("Outside post window (now {0} ET, window 08:00-09:30). Skipping." -f $NowEt.ToString('HH:mm'))
+    return
+}
+
 # --- Download CSV ----------------------------------------------------
 Write-Host "Fetching $CsvUrl"
 $csvText = Invoke-RestMethod -Uri $CsvUrl -Method Get
